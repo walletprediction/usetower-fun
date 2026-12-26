@@ -6,9 +6,9 @@ const TOKEN_CONFIG = {
   xHandle: "@usetowerfun",    // empty shows just "X"
   xUrl: "https://x.com/usetowerfun",
   domain: "usetower.fun",
-  ca: "m8XC5cSX46yNSj7CzBpvSTqwWytTPpXjpxxrNyrpump",                 // contract address / mint — empty until launch
-  liveMode: true,        // false = demo preview + simulator; true = live MC drives the tower
-  demoStartMc: 4000,     // hero MC while in demo
+  ca: "",                 // contract address / mint — empty until launch
+  liveMode: false,        // false = demo preview + simulator; true = live MC drives the tower
+  demoStartMc: 12400,     // hero MC while in demo
   demoAmbient: true,      // gentle demo buys/sells so the preview feels alive
   pollIntervalMs: 2000,
   supply: 1e9,            // pump.fun supply, used to turn Jupiter price into MC
