@@ -8,7 +8,7 @@ const TOKEN_CONFIG = {
   domain: "usetower.fun",
   ca: "m8XC5cSX46yNSj7CzBpvSTqwWytTPpXjpxxrNyrpump",                 // contract address / mint — empty until launch
   liveMode: true,        // false = demo preview + simulator; true = live MC drives the tower
-  demoStartMc: 12400,     // hero MC while in demo
+  demoStartMc: 4000,     // hero MC while in demo
   demoAmbient: true,      // gentle demo buys/sells so the preview feels alive
   pollIntervalMs: 2000,
   supply: 1e9,            // pump.fun supply, used to turn Jupiter price into MC
@@ -1348,10 +1348,11 @@ function onLiveTrade(msg) {
   const tx = String(msg.txType || "").toLowerCase();
   const sol = Number(msg.solAmount);
   const wallet = msg.traderPublicKey ? shortWallet(msg.traderPublicKey) : "anon";
-  if (tx === "buy" || tx === "sell") {
+  if (tx === "buy" || tx === "sell" || tx === "create") {
     liveFeed.wsTradesSincePoll += 1;
-    if (state.simOverride) { pushFeed(tx, wallet, Number.isFinite(sol) ? sol : null); return; }
-    if (tx === "buy") triggerBuy({ sol: Number.isFinite(sol) ? sol : 0.5, wallet, whale: sol >= 3 });
+    const side = tx === "sell" ? "sell" : "buy";
+    if (state.simOverride) { pushFeed(side, wallet, Number.isFinite(sol) ? sol : null); return; }
+    if (side === "buy") triggerBuy({ sol: Number.isFinite(sol) ? sol : 0.5, wallet, whale: sol >= 3 });
     else triggerSell({ sol: Number.isFinite(sol) ? sol : 0.4, wallet, dump: sol >= 3 });
   }
 }
