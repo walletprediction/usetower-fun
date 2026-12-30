@@ -1,15 +1,15 @@
 // ===================== CENTRALIZED LAUNCH CONFIG =====================
-// Swap ticker, name, handle, domain and CA, then flip liveMode: true at launch.
+// At launch: set ca to the new mint and liveMode to true, then push to main.
 const TOKEN_CONFIG = {
   name: "Tower",
   ticker: "$TOWER",
   xHandle: "@usetowerfun",    // empty shows just "X"
   xUrl: "https://x.com/usetowerfun",
   domain: "usetower.fun",
-  ca: "",                 // contract address / mint — empty until launch
-  liveMode: false,        // false = demo preview + simulator; true = live MC drives the tower
-  demoStartMc: 12400,     // hero MC while in demo
-  demoAmbient: true,      // gentle demo buys/sells so the preview feels alive
+  ca: "",                 // contract address / mint: empty until launch
+  liveMode: false,        // false = pre-launch + simulator; true = live MC drives the tower
+  demoStartMc: 4000,      // pre-launch starting market cap
+  demoAmbient: false,     // keep the pre-launch market cap steady until launch
   pollIntervalMs: 2000,
   supply: 1e9,            // pump.fun supply, used to turn Jupiter price into MC
 };
@@ -832,6 +832,12 @@ function pushFeed(side, wallet, sol, note) {
 }
 function renderFeed() {
   el.feedList.innerHTML = "";
+  if (!state.feed.length) {
+    const empty = document.createElement("div");
+    empty.className = "feed-row";
+    empty.textContent = isLive() ? "Waiting for the first trade" : "Waiting for the first buy";
+    el.feedList.appendChild(empty);
+  }
   state.feed.forEach((f) => {
     const row = document.createElement("div");
     row.className = "feed-row";
@@ -856,6 +862,7 @@ function triggerBuy({ sol = 0.5, wallet = null, whale = false, feed = true } = {
   const p = PAL[key];
   const col = whale ? "#F2B632" : p.cols[Math.floor(Math.random() * p.cols.length)];
   state.crane.queue = state.crane.queue || [];
+  if (state.crane.queue.length >= 8) state.crane.queue.shift();
   state.crane.queue.push({ key, col, tag: wallet.split("…")[0], glow: whale ? "#FFE08A" : "#7FE9FF", w: whale ? 120 : 92, sol, whale, wallet });
   if (feed) pushFeed("buy", wallet, sol);
   sfx.crane();
@@ -1164,13 +1171,13 @@ el.cv.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // ===================== HUD =====================
-function isLive() { return Boolean(TOKEN_CONFIG.liveMode && TOKEN_CONFIG.ca); }
+function isLive() { return Boolean(TOKEN_CONFIG.liveMode && String(TOKEN_CONFIG.ca).trim()); }
 function updateHud() {
   const mc = state.targetMc;
   const zi = zoneIndexForMc(mc);
   const zone = ZONES[zi];
   const floor = Math.max(1, Math.round(floorsForMc(mc)));
-  const mode = state.simOverride ? "SIM" : isLive() ? "LIVE" : "DEMO";
+  const mode = state.simOverride ? "SIM" : isLive() ? "LIVE" : "READY";
   el.dockTag.textContent = mode;
   el.dockTag.className = "dock-tag" + (mode === "LIVE" ? " live" : mode === "SIM" ? " sim" : "");
   el.dockMc.textContent = formatMc(mc);
@@ -1191,10 +1198,10 @@ function updateHud() {
   el.range.value = String(Math.round(mcToT(mc) * 1000));
   for (const b of el.presets.children) b.classList.toggle("active", Math.abs(Number(b.dataset.mc) - mc) / mc < 0.02);
   el.backLive.hidden = !state.simOverride;
-  el.backLiveLabel.textContent = isLive() ? "Back to Live" : "Back to demo";
-  el.introMode.textContent = isLive() ? "LIVE · market cap drives the tower" : "DEMO · live feed ready";
+  el.backLiveLabel.textContent = isLive() ? "Back to Live" : "Back to tower";
+  el.introMode.textContent = isLive() ? "LIVE · market cap drives the tower" : "READY TO LAUNCH · watching for the first buy";
   el.introDot.classList.toggle("is-live", isLive());
-  el.feedTitle.textContent = isLive() ? "Live trades" : "Demo trades";
+  el.feedTitle.textContent = state.simOverride ? "Practice trades" : isLive() ? "Live trades" : "Ready for live trades";
   el.feedDot.classList.toggle("is-live", isLive());
 }
 let hudTick = 0;
@@ -1212,7 +1219,7 @@ function applyConfig() {
   el.simTicker.textContent = TOKEN_CONFIG.ticker;
   document.title = TOKEN_CONFIG.name + " (" + TOKEN_CONFIG.ticker + ") — Every buy stacks a floor. Every sell wakes the dragon.";
   const ca = String(TOKEN_CONFIG.ca || "").trim();
-  el.caText.textContent = ca ? (ca.length > 10 ? ca.slice(0, 4) + "…" + ca.slice(-4) : ca) : "pending";
+  el.caText.textContent = ca ? (ca.length > 10 ? ca.slice(0, 4) + "…" + ca.slice(-4) : ca) : "at launch";
   if (TOKEN_CONFIG.xHandle) el.xHandle.textContent = TOKEN_CONFIG.xHandle;
   el.xLink.href = TOKEN_CONFIG.xUrl || (TOKEN_CONFIG.xHandle ? "https://x.com/" + TOKEN_CONFIG.xHandle.replace(/^@/, "") : "https://x.com");
 }
@@ -1283,6 +1290,7 @@ $("act-dump").addEventListener("click", () => {
 });
 el.backLive.addEventListener("click", () => {
   state.simOverride = false;
+  if (!isLive()) { state.feed = []; renderFeed(); }
   setTargetMc(isLive() && lastLiveMc ? lastLiveMc : TOKEN_CONFIG.demoStartMc);
 });
 
@@ -1305,23 +1313,42 @@ const liveFeed = { solUsd: 0, ws: null, retryMs: 1500, seen: new Set(), wsTrades
 let lastLiveMc = null;
 let lastPolledMC = null;
 
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 async function refreshSolPrice() {
+  let p = NaN;
   try {
     const r = await fetch("https://lite-api.jup.ag/price/v3?ids=" + SOL_MINT);
-    if (!r.ok) return;
-    const d = await r.json();
-    const p = Number(d?.[SOL_MINT]?.usdPrice ?? d?.data?.[SOL_MINT]?.usdPrice);
-    if (Number.isFinite(p) && p > 0) liveFeed.solUsd = p;
+    if (r.ok) {
+      const d = await r.json();
+      p = Number(d?.[SOL_MINT]?.usdPrice ?? d?.data?.[SOL_MINT]?.usdPrice);
+    }
   } catch (_) {}
+  if (!(Number.isFinite(p) && p > 0)) {
+    // fallback: DexScreener SOL/USDC pair
+    try {
+      const r = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + SOL_MINT);
+      if (r.ok) {
+        const d = await r.json();
+        const pairs = Array.isArray(d?.pairs) ? d.pairs.filter((x) => x?.chainId === "solana" && x?.baseToken?.address === SOL_MINT) : [];
+        const usdc = pairs.filter((x) => x?.quoteToken?.address === USDC_MINT);
+        const best = (usdc.length ? usdc : pairs).sort((a, b) => (b?.liquidity?.usd || 0) - (a?.liquidity?.usd || 0))[0];
+        p = Number(best?.priceUsd);
+      }
+    } catch (_) {}
+  }
+  if (Number.isFinite(p) && p > 0) liveFeed.solUsd = p;
 }
 function shortWallet(w) { const s = String(w || ""); return s.length > 8 ? s.slice(0, 4) + "…" + s.slice(-2) : s; }
 
 function applyLiveMc(mcUsd, source) {
   if (!Number.isFinite(mcUsd) || mcUsd <= 0) return;
+  const initial = lastLiveMc === null;
+  if (source === "ws") liveFeed.lastStreamMcAt = Date.now();
   lastLiveMc = mcUsd;
   if (state.simOverride) return;
   const prev = state.targetMc;
   setTargetMc(mcUsd);
+  if (initial) return;
   if (source === "poll") {
     const delta = mcUsd - prev;
     if (liveFeed.wsTradesSincePoll > 0) { liveFeed.wsTradesSincePoll = 0; return; }
@@ -1357,28 +1384,73 @@ function onLiveTrade(msg) {
   }
 }
 
-function connectTradeSocket() {
-  if (!isLive() || typeof WebSocket === "undefined") return;
-  let ws;
-  try { ws = new WebSocket("wss://pumpportal.fun/api/data"); } catch (_) { setTimeout(connectTradeSocket, liveFeed.retryMs); return; }
-  liveFeed.ws = ws;
-  ws.addEventListener("open", () => {
-    liveFeed.retryMs = 1500;
-    try { ws.send(JSON.stringify({ method: "subscribeTokenTrade", keys: [String(TOKEN_CONFIG.ca).trim()] })); } catch (_) {}
-  });
-  ws.addEventListener("message", (ev) => {
-    let msg; try { msg = JSON.parse(typeof ev.data === "string" ? ev.data : ""); } catch (_) { return; }
-    if (Array.isArray(msg)) msg.forEach(onLiveTrade); else onLiveTrade(msg);
-  });
-  const retry = () => {
-    if (liveFeed.ws !== ws) return;
-    liveFeed.ws = null;
-    const wait = liveFeed.retryMs;
-    liveFeed.retryMs = Math.min(15000, liveFeed.retryMs * 1.6);
-    setTimeout(connectTradeSocket, wait);
-  };
-  ws.addEventListener("close", retry);
-  ws.addEventListener("error", () => { try { ws.close(); } catch (_) {} });
+// Fallback trades from GeckoTerminal, including after the token graduates from pump.fun.
+async function findLivePool() {
+  if (liveFeed.pool) return liveFeed.pool;
+  // back off after a miss so a not-yet-indexed mint doesn't hammer (and 429) the indexers every poll
+  if (liveFeed.poolMissAt && Date.now() - liveFeed.poolMissAt < 15000) return null;
+  const ca = encodeURIComponent(String(TOKEN_CONFIG.ca).trim());
+  let dexAnswered = false;
+  try {
+    const r = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + ca);
+    if (r.ok) {
+      const d = await r.json();
+      dexAnswered = true;
+      const pairs = Array.isArray(d?.pairs) ? d.pairs.filter((x) => x?.chainId === "solana" && x?.pairAddress).sort((a, b) => (b?.liquidity?.usd || 0) - (a?.liquidity?.usd || 0)) : [];
+      if (pairs[0]) { liveFeed.pool = pairs[0].pairAddress; return liveFeed.pool; }
+    }
+  } catch (_) {}
+  // DexScreener answered and knows no pool yet (pre-launch / just launched on the curve): nothing to find.
+  if (dexAnswered) { liveFeed.poolMissAt = Date.now(); return null; }
+  try {
+    const r = await fetch("https://api.geckoterminal.com/api/v2/search/pools?query=" + ca + "&network=solana");
+    if (r.ok) {
+      const d = await r.json();
+      const pools = Array.isArray(d?.data) ? d.data : [];
+      const addr = pools[0]?.attributes?.address;
+      if (addr) { liveFeed.pool = addr; return addr; }
+    }
+  } catch (_) {}
+  liveFeed.poolMissAt = Date.now();
+  return null;
+}
+
+async function pollLiveTrades() {
+  if (!isLive() || liveFeed.tradePollBusy) return;
+  liveFeed.tradePollBusy = true;
+  try { await fetchFallbackTrades(); } finally { liveFeed.tradePollBusy = false; }
+}
+
+async function fetchFallbackTrades() {
+  if (!isLive()) return;
+  const pool = await findLivePool();
+  if (!pool) return;
+  let trades = [];
+  try {
+    const r = await fetch("https://api.geckoterminal.com/api/v2/networks/solana/pools/" + encodeURIComponent(pool) + "/trades");
+    if (!r.ok) return;
+    const d = await r.json();
+    trades = Array.isArray(d?.data) ? d.data : [];
+  } catch (_) { return; }
+  const rows = trades.map((t) => t?.attributes || {}).filter((a) => a.tx_hash).sort((a, b) => Date.parse(a.block_timestamp || 0) - Date.parse(b.block_timestamp || 0));
+  const first = !liveFeed.tradesPrimed;
+  liveFeed.tradesPrimed = true;
+  const cutoff = Date.now() - 20000;
+  for (const a of rows) {
+    const id = String(a.tx_hash);
+    if (liveFeed.seen.has(id)) continue;
+    liveFeed.seen.add(id);
+    if (liveFeed.seen.size > 600) liveFeed.seen.delete(liveFeed.seen.values().next().value);
+    if (first && !(Date.parse(a.block_timestamp || 0) > cutoff)) continue;
+    const side = String(a.kind || "").toLowerCase() === "sell" ? "sell" : "buy";
+    const usd = Number(a.volume_in_usd);
+    const sol = Number.isFinite(usd) && liveFeed.solUsd > 0 ? usd / liveFeed.solUsd : null;
+    const wallet = a.tx_from_address ? shortWallet(a.tx_from_address) : "anon";
+    liveFeed.wsTradesSincePoll += 1;
+    if (state.simOverride) { pushFeed(side, wallet, sol); continue; }
+    if (side === "buy") triggerBuy({ sol: sol ?? 0.5, wallet, whale: (sol ?? 0) >= 3 });
+    else triggerSell({ sol: sol ?? 0.4, wallet, dump: (sol ?? 0) >= 3 });
+  }
 }
 
 async function pollLiveMc() {
@@ -1404,17 +1476,149 @@ async function pollLiveMc() {
       }
     } catch (_) {}
   }
-  if (fetched) { lastPolledMC = fetched; applyLiveMc(fetched, "poll"); }
+  if (!fetched) {
+    try {
+      const pool = await findLivePool();
+      if (pool) {
+        const r = await fetch("https://api.geckoterminal.com/api/v2/networks/solana/pools/" + encodeURIComponent(pool));
+        if (r.ok) {
+          const d = await r.json();
+          const at = d?.data?.attributes || {};
+          const val = Number(at.market_cap_usd || at.fdv_usd);
+          if (Number.isFinite(val) && val > 0) fetched = val;
+        }
+      }
+    } catch (_) {}
+  }
+  if (fetched) {
+    lastPolledMC = fetched;
+    if (liveFeed.lastStreamMcAt && Date.now() - liveFeed.lastStreamMcAt < 10000) return;
+    applyLiveMc(fetched, "poll");
+  }
+}
+
+// ---- Free real-time feed: Solana logsSubscribe on the mint ----
+// Public Solana RPC websockets push every confirmed
+// transaction that mentions the mint within ~1s, and pump.fun embeds its TradeEvent (mint, SOL amount,
+// buy/sell, trader, bonding-curve reserves) as a "Program data:" log, so we decode the trade right
+// out of the notification and feed it to onLiveTrade() as buy and sell trades.
+const CHAIN_WS_URLS = ["wss://solana-rpc.publicnode.com", "wss://api.mainnet-beta.solana.com"];
+const PUMP_TRADE_EVENT_DISC = [189, 219, 127, 211, 78, 230, 97, 238]; // bddb7fd34ee661ee
+const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function b58encode(bytes) {
+  let n = 0n;
+  for (const b of bytes) n = n * 256n + BigInt(b);
+  let out = "";
+  while (n > 0n) { out = B58_ALPHABET[Number(n % 58n)] + out; n /= 58n; }
+  for (const b of bytes) { if (b === 0) out = "1" + out; else break; }
+  return out;
+}
+
+function decodePumpTradeEvent(b64, signature) {
+  let bin;
+  try { bin = atob(b64); } catch (_) { return null; }
+  if (bin.length < 129) return null;
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  for (let i = 0; i < 8; i++) if (buf[i] !== PUMP_TRADE_EVENT_DISC[i]) return null;
+  const dv = new DataView(buf.buffer);
+  const mint = b58encode(buf.subarray(8, 40));
+  const solAmount = Number(dv.getBigUint64(40, true)) / 1e9;
+  const tokenAmount = Number(dv.getBigUint64(48, true)) / 1e6;
+  const isBuy = buf[56] === 1;
+  const user = b58encode(buf.subarray(57, 89));
+  const vSol = Number(dv.getBigUint64(97, true));
+  const vTok = Number(dv.getBigUint64(105, true));
+  const marketCapSol = vTok > 0 ? (vSol / vTok) * 1e6 : null;
+  return {
+    signature, mint, traderPublicKey: user, txType: isBuy ? "buy" : "sell",
+    solAmount, tokenAmount, marketCapSol, source: "chain",
+  };
+}
+
+function onChainLogs(value) {
+  if (!value || value.err) return;
+  const logs = Array.isArray(value.logs) ? value.logs : [];
+  const mint = String(TOKEN_CONFIG.ca || "").trim();
+  for (const line of logs) {
+    if (typeof line !== "string" || !line.startsWith("Program data: ")) continue;
+    const ev = decodePumpTradeEvent(line.slice(14).trim(), value.signature ? String(value.signature) : null);
+    if (!ev || ev.mint !== mint) continue;
+    liveFeed.chainTrades = (liveFeed.chainTrades || 0) + 1;
+    onLiveTrade(ev);
+  }
+}
+
+function scheduleChainReconnect() {
+  if (liveFeed.chainReconnectTimer) return;
+  const wait = liveFeed.chainRetryMs || 1500;
+  liveFeed.chainRetryMs = Math.min(15000, Math.round(wait * 2));
+  liveFeed.chainReconnectTimer = setTimeout(() => { liveFeed.chainReconnectTimer = null; connectChainLogsWs(); }, wait);
+}
+
+function connectChainLogsWs() {
+  if (!isLive() || typeof WebSocket === "undefined") return;
+  if (liveFeed.chainWs && (liveFeed.chainWs.readyState === WebSocket.OPEN || liveFeed.chainWs.readyState === WebSocket.CONNECTING)) return;
+  const idx = liveFeed.chainUrlIdx || 0;
+  const url = CHAIN_WS_URLS[idx % CHAIN_WS_URLS.length];
+  let ws;
+  try { ws = new WebSocket(url); } catch (_) { liveFeed.chainUrlIdx = idx + 1; scheduleChainReconnect(); return; }
+  liveFeed.chainWs = ws;
+  let opened = false;
+  const connectTimeout = setTimeout(() => {
+    if (liveFeed.chainWs === ws && (liveFeed.chainSubId === undefined || liveFeed.chainSubId === null)) {
+      liveFeed.chainUrlIdx = idx + 1;
+      ws.close();
+    }
+  }, 8000);
+  ws.addEventListener("open", () => {
+    if (liveFeed.chainWs !== ws) return;
+    opened = true;
+    liveFeed.chainRetryMs = 1500;
+    try {
+      ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "logsSubscribe", params: [{ mentions: [String(TOKEN_CONFIG.ca).trim()] }, { commitment: "confirmed" }] }));
+    } catch (_) {}
+  });
+  ws.addEventListener("message", (ev) => {
+    let msg;
+    try { msg = JSON.parse(typeof ev.data === "string" ? ev.data : ""); } catch (_) { return; }
+    if (msg && msg.id === 1) {
+      if (msg.error) { liveFeed.chainUrlIdx = idx + 1; try { ws.close(); } catch (_) {} }
+      else { liveFeed.chainSubId = msg.result; clearTimeout(connectTimeout); }
+      return;
+    }
+    if (msg && msg.method === "logsNotification") {
+      try { onChainLogs(msg.params && msg.params.result && msg.params.result.value); } catch (_) {}
+    }
+  });
+  ws.addEventListener("error", () => { try { ws.close(); } catch (_) {} });
+  ws.addEventListener("close", () => {
+    clearTimeout(connectTimeout);
+    if (liveFeed.chainWs !== ws) return;
+    liveFeed.chainWs = null;
+    liveFeed.chainSubId = null;
+    if (!opened) liveFeed.chainUrlIdx = idx + 1; // try the other public RPC next time
+    scheduleChainReconnect();
+  });
 }
 
 function startLiveFeed() {
   if (!isLive()) return;
   refreshSolPrice();
   setInterval(refreshSolPrice, 20000);
-  connectTradeSocket();
+  connectChainLogsWs();
+  // fallbacks for post-graduation / websocket outages
   pollLiveMc();
   setInterval(pollLiveMc, TOKEN_CONFIG.pollIntervalMs || 2000);
+  pollLiveTrades();
+  setInterval(pollLiveTrades, 2500);
+  // if the tab was asleep / offline, reconnect promptly when it comes back
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { connectChainLogsWs(); } });
+  window.addEventListener("online", () => { connectChainLogsWs(); });
 }
+
+// ===================== DEMO AMBIENT =====================
 
 // ===================== DEMO AMBIENT =====================
 let demoTimer = 0;
@@ -1454,12 +1658,7 @@ if (params.get("still") === "1") TOKEN_CONFIG.demoAmbient = false;
 state.floors = floorsForMc(state.mc);
 state.camTop = state.floors * FH;
 state.inspectTop = state.camTop;
-if (!isLive()) {
-  pushFeed("buy", "7xKp…Q2", 0.42);
-  pushFeed("buy", "3nPa…1c", 1.10);
-  pushFeed("sell", "Bq9L…aa", 0.18);
-  pushFeed("buy", "Hf2m…9d", 0.75);
-}
+renderFeed();
 updateHud();
 syncSoundIcon();
 startLiveFeed();
@@ -1467,6 +1666,7 @@ requestAnimationFrame(frame);
 
 // debug/testing hook
 window.__tower = {
+  liveFeed, onLiveTrade, onChainLogs, decodePumpTradeEvent,
   state, TOKEN_CONFIG,
   setMc: (mc) => { markSim(); setTargetMc(mc); },
   buy: (o) => triggerBuy(o || {}),

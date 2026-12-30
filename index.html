@@ -33,9 +33,9 @@
         <span class="bar-ticker" id="bar-ticker">$TOWER</span>
       </div>
       <div class="bar-right">
-        <span class="alt-badge" id="alt-badge"><span class="alt-dot" id="alt-dot"></span><span id="alt-zone">Ground</span><span class="alt-sep">·</span><span id="alt-floor" class="mono">Floor 4</span></span>
+        <span class="alt-badge" id="alt-badge"><span class="alt-dot" id="alt-dot"></span><span id="alt-zone">Ground</span><span class="alt-sep">·</span><span id="alt-floor" class="mono">Floor 2</span></span>
         <button class="ca-pill" id="ca-pill" type="button" title="Copy contract address">
-          <span class="ca-k">CA</span><span class="mono" id="ca-text">pending</span>
+          <span class="ca-k">CA</span><span class="mono" id="ca-text">at launch</span>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M3 10V4a1 1 0 0 1 1-1h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
         <a class="x-link" id="x-link" href="https://x.com/usetowerfun" target="_blank" rel="noopener" aria-label="X">
@@ -47,15 +47,15 @@
 
     <!-- Headline -->
     <div class="intro" id="intro">
-      <div class="intro-badge"><span class="intro-dot" id="intro-dot"></span><span id="intro-mode">DEMO · live feed ready</span></div>
+      <div class="intro-badge"><span class="intro-dot" id="intro-dot"></span><span id="intro-mode">READY TO LAUNCH · watching for the first buy</span></div>
       <h1 class="intro-title">Every buy stacks a floor.<br />Every sell wakes the dragon.</h1>
       <p class="intro-sub">The tower climbs with <strong>live market cap</strong>: ground at $5K, clouds at $25K, the Moon at $350K, deep space past $750K.</p>
     </div>
 
     <!-- Live trade feed -->
     <aside class="feed" id="feed" aria-label="Trade feed">
-      <div class="feed-head"><span class="feed-dot" id="feed-dot"></span><span id="feed-title">Demo trades</span></div>
-      <div class="feed-list" id="feed-list"></div>
+      <div class="feed-head"><span class="feed-dot" id="feed-dot"></span><span id="feed-title">Ready for live trades</span></div>
+      <div class="feed-list" id="feed-list"><div class="feed-row">Waiting for the first buy</div></div>
     </aside>
 
     <!-- Full-tower minimap -->
@@ -66,7 +66,7 @@
         <div class="mm-built" id="mm-built"></div>
         <div class="mm-view" id="mm-view"></div>
         <div class="mm-marks" id="mm-marks"></div>
-        <div class="mm-cursor" id="mm-cursor"><span id="mm-cursor-label" class="mono">F4</span></div>
+        <div class="mm-cursor" id="mm-cursor"><span id="mm-cursor-label" class="mono">F2</span></div>
       </div>
       <button class="mm-top" id="mm-top" type="button" hidden>Back to top</button>
     </div>
@@ -75,12 +75,12 @@
     <footer class="dock-wrap">
       <div class="dock" id="dock">
         <div class="dock-mc">
-          <span class="dock-tag" id="dock-tag">DEMO</span>
-          <span class="dock-mc-val mono" id="dock-mc">$12.4K</span>
+          <span class="dock-tag" id="dock-tag">READY</span>
+          <span class="dock-mc-val mono" id="dock-mc">$4K</span>
         </div>
         <span class="dock-div"></span>
         <div class="dock-stat"><span class="dock-k">Floor</span><span class="dock-v mono" id="dock-floor">4</span></div>
-        <div class="dock-stat"><span class="dock-k">Altitude</span><span class="dock-v mono" id="dock-alt">640 m</span></div>
+        <div class="dock-stat"><span class="dock-k">Altitude</span><span class="dock-v mono" id="dock-alt">40 m</span></div>
         <span class="zone-badge" id="dock-zone"><span class="zone-dot" id="zone-dot"></span><span id="dock-zone-name">Ground</span></span>
         <span class="dock-div"></span>
         <button class="dock-icon" id="btn-sound" type="button" aria-label="Toggle sound" title="Sound">
@@ -96,17 +96,17 @@
       <div class="sim-head">
         <div>
           <div class="sim-kicker">WHAT-IF MARKET CAP SIMULATOR</div>
-          <div class="sim-title">If <span id="sim-ticker">$TOWER</span> hits <span id="sim-val" class="sim-val">$12.4K</span></div>
+          <div class="sim-title">If <span id="sim-ticker">$TOWER</span> hits <span id="sim-val" class="sim-val">$4K</span></div>
         </div>
         <div class="sim-head-right">
-          <button class="back-live" id="btn-back-live" type="button" hidden><span class="live-dot"></span><span id="back-live-label">Back to demo</span></button>
+          <button class="back-live" id="btn-back-live" type="button" hidden><span class="live-dot"></span><span id="back-live-label">Back to tower</span></button>
           <button class="sheet-close" id="btn-close-sim" type="button" aria-label="Close simulator">&times;</button>
         </div>
       </div>
       <div class="sim-readout">
         <div><span class="dock-k">Floor</span><span class="mono" id="sim-floor">4</span></div>
         <div><span class="dock-k">Zone</span><span id="sim-zone">Ground</span></div>
-        <div><span class="dock-k">Altitude</span><span class="mono" id="sim-alt">640 m</span></div>
+        <div><span class="dock-k">Altitude</span><span class="mono" id="sim-alt">40 m</span></div>
         <div><span class="dock-k">Next zone</span><span class="mono" id="sim-next">$15K</span></div>
       </div>
       <div class="sim-presets" id="sim-presets">
@@ -131,6 +131,6 @@
 
     <div class="toast" id="toast" hidden>Copied</div>
   </div>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261230-launch"></script>
 </body>
 </html>
