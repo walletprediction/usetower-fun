@@ -6,8 +6,8 @@ const TOKEN_CONFIG = {
   xHandle: "@usetowerfun",    // empty shows just "X"
   xUrl: "https://x.com/usetowerfun",
   domain: "usetower.fun",
-  ca: "",                 // contract address / mint: empty until launch
-  liveMode: false,        // false = pre-launch + simulator; true = live MC drives the tower
+  ca: "J5viSSGQ5tXd4jhLMgX7YyrKQL5UZWKeMhgSQBiwpump",                 // contract address / mint: empty until launch
+  liveMode: true,        // false = pre-launch + simulator; true = live MC drives the tower
   demoStartMc: 4000,      // pre-launch starting market cap
   demoAmbient: false,     // keep the pre-launch market cap steady until launch
   pollIntervalMs: 2000,
@@ -1177,7 +1177,8 @@ function updateHud() {
   const zi = zoneIndexForMc(mc);
   const zone = ZONES[zi];
   const floor = Math.max(1, Math.round(floorsForMc(mc)));
-  const mode = state.simOverride ? "SIM" : isLive() ? "LIVE" : "READY";
+  const started = isLive() && Boolean(lastLiveMc || liveFeed.chainTrades || liveFeed.tradeSeen);
+  const mode = state.simOverride ? "SIM" : started ? "LIVE" : "READY";
   el.dockTag.textContent = mode;
   el.dockTag.className = "dock-tag" + (mode === "LIVE" ? " live" : mode === "SIM" ? " sim" : "");
   el.dockMc.textContent = formatMc(mc);
@@ -1199,10 +1200,10 @@ function updateHud() {
   for (const b of el.presets.children) b.classList.toggle("active", Math.abs(Number(b.dataset.mc) - mc) / mc < 0.02);
   el.backLive.hidden = !state.simOverride;
   el.backLiveLabel.textContent = isLive() ? "Back to Live" : "Back to tower";
-  el.introMode.textContent = isLive() ? "LIVE · market cap drives the tower" : "READY TO LAUNCH · watching for the first buy";
-  el.introDot.classList.toggle("is-live", isLive());
+  el.introMode.textContent = started ? "LIVE · market cap drives the tower" : "READY TO LAUNCH · watching for the first buy";
+  el.introDot.classList.toggle("is-live", started);
   el.feedTitle.textContent = state.simOverride ? "Practice trades" : isLive() ? "Live trades" : "Ready for live trades";
-  el.feedDot.classList.toggle("is-live", isLive());
+  el.feedDot.classList.toggle("is-live", started);
 }
 let hudTick = 0;
 function updateHudLive() {
@@ -1219,6 +1220,7 @@ function applyConfig() {
   el.simTicker.textContent = TOKEN_CONFIG.ticker;
   document.title = TOKEN_CONFIG.name + " (" + TOKEN_CONFIG.ticker + ") — Every buy stacks a floor. Every sell wakes the dragon.";
   const ca = String(TOKEN_CONFIG.ca || "").trim();
+  el.caPill.title = ca || "CA drops at launch";
   el.caText.textContent = ca ? (ca.length > 10 ? ca.slice(0, 4) + "…" + ca.slice(-4) : ca) : "at launch";
   if (TOKEN_CONFIG.xHandle) el.xHandle.textContent = TOKEN_CONFIG.xHandle;
   el.xLink.href = TOKEN_CONFIG.xUrl || (TOKEN_CONFIG.xHandle ? "https://x.com/" + TOKEN_CONFIG.xHandle.replace(/^@/, "") : "https://x.com");
